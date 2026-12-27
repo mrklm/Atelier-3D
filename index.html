@@ -6,23 +6,28 @@
   <title>Atelier 3D</title>
 </head>
 <body>
+  <header id="barre"><h1>Atelier 3D</h1><span id="version"></span></header>
+  <div id="corps" data-arbre="gauche">
   <aside>
-    <header><h1>Atelier 3D</h1><button id="ouvrir-reglages" class="icone" title="Réglages" aria-label="Réglages">⚙</button></header>
-    <div class="paire"><button id="ouvrir-dossier">Dossier…</button><button id="ouvrir-fichier">Fichier…</button></div>
-    <p id="dossier"></p>
-    <input id="recherche" type="search" placeholder="Rechercher une pièce" aria-label="Rechercher une pièce">
+    <div class="commandes">
+      <div class="paire"><button data-action="choisir-dossier">Dossier…</button><button data-action="choisir-fichier">Fichier…</button></div>
+      <p id="dossier"></p>
+      <input id="recherche" type="search" placeholder="Rechercher une pièce" aria-label="Rechercher une pièce">
+    </div>
     <nav id="liste" aria-label="Pièces"></nav>
-    <label class="case"><input id="suivre" type="checkbox" checked> Afficher chaque nouvelle pièce</label>
-    <button id="claude" class="principal">Parler à Claude</button>
-    <button id="terminal" aria-pressed="true">Terminal</button>
+    <div class="commandes">
+      <label class="case"><input id="suivre" type="checkbox" checked> Afficher chaque nouvelle pièce</label>
+      <button id="claude" class="principal">Parler à Claude</button>
+      <button id="terminal" aria-pressed="true">Terminal</button>
+    </div>
   </aside>
   <main>
     <div id="scene"></div>
-    <div id="accueil"><p>Choisissez une pièce dans la liste,<br>ou déposez ici un fichier STL.</p><button id="accueil-dossier" class="principal">Choisir un dossier</button></div>
+    <div id="accueil"><p>Choisissez une pièce dans la liste,<br>ou déposez ici un fichier STL.</p><button id="accueil-dossier" data-action="choisir-dossier" class="principal">Choisir un dossier</button></div>
     <div id="outils" hidden>
-      <span class="groupe"><button data-vue="iso">3D</button><button data-vue="face">Face</button><button data-vue="arriere">Arrière</button><button data-vue="droite">Côté</button><button data-vue="dessus">Dessus</button><button data-vue="dessous">Dessous</button></span>
-      <span class="groupe"><label>Coupe <select id="axe"><option value="">non</option><option value="x">gauche-droite</option><option value="y">avant-arrière</option><option value="z">hauteur</option></select></label><input id="position" type="range" min="0" max="1000" value="500" aria-label="Position de la coupe" hidden><output id="coupe-mm" hidden></output></span>
-      <span class="groupe"><button id="regle" aria-pressed="false">Mesurer</button><label class="case"><input id="contours" type="checkbox" checked> Contours</label><label class="case"><input id="grille" type="checkbox" checked> Plateau</label></span>
+      <span class="groupe" data-outil="vues"><button data-vue="iso">3D</button><button data-vue="face">Face</button><button data-vue="arriere">Arrière</button><button data-vue="droite">Côté</button><button data-vue="dessus">Dessus</button><button data-vue="dessous">Dessous</button></span>
+      <span class="groupe" data-outil="coupe"><label>Coupe <select id="axe"><option value="">non</option><option value="x">gauche-droite</option><option value="y">avant-arrière</option><option value="z">hauteur</option></select></label><input id="position" type="range" min="0" max="1000" value="500" aria-label="Position de la coupe" hidden><output id="coupe-mm" hidden></output></span>
+      <span class="groupe" data-outil="mesure"><button id="regle" aria-pressed="false">Mesurer</button><label class="case"><input id="contours" type="checkbox" checked> Contours</label><label class="case"><input id="grille" type="checkbox" checked> Plateau</label></span>
     </div>
     <p id="distance" hidden></p>
     <section id="fiche" hidden>
@@ -33,24 +38,45 @@
     </section>
     <p id="avis" role="status" hidden></p>
   </main>
-  <dialog id="reglages" aria-label="Réglages">
+  </div>
+  <dialog id="parametres" aria-label="Paramètres">
     <form id="formulaire">
-      <h2>Réglages</h2>
-      <fieldset><legend>Volume d’impression (mm)</legend>
-        <label>Largeur <input id="px" type="number" min="20" max="2000" required></label>
-        <label>Profondeur <input id="py" type="number" min="20" max="2000" required></label>
-        <label>Hauteur <input id="pz" type="number" min="20" max="2000" required></label></fieldset>
-      <label>Densité de la matière (g/cm³) <input id="densite" type="number" min="0.1" max="20" step="0.01" required></label>
-      <small>PLA : 1,24 – PETG : 1,27 – TPU : 1,21</small>
-      <label>Place du terminal <select id="place"><option value="bas">En bas</option><option value="droite">À droite</option></select></label>
+      <h2>Paramètres</h2>
+      <fieldset><legend>Affichage</legend>
+        <div class="ligne"><label class="case"><input id="arbre-visible" type="checkbox"> Arborescence</label>
+          <select id="arbre-place" aria-label="Place : Arborescence"><option value="gauche">À gauche</option><option value="droite">À droite</option><option value="haut">En haut</option><option value="bas">En bas</option></select></div>
+        <div class="ligne"><label class="case"><input id="terminal-visible" type="checkbox"> Terminal</label>
+          <select id="terminal-place" aria-label="Place : Terminal"><option value="gauche">À gauche</option><option value="droite">À droite</option><option value="haut">En haut</option><option value="bas">En bas</option></select></div>
+        <div class="ligne"><label class="case"><input id="agent-visible" type="checkbox"> Agent (Claude)</label>
+          <select id="agent-place" aria-label="Place : Agent (Claude)"><option value="gauche">À gauche</option><option value="droite">À droite</option><option value="haut">En haut</option><option value="bas">En bas</option></select></div>
+        <p class="sous-titre">Boutons au-dessus de la pièce</p>
+        <label class="case"><input id="outil-vues" type="checkbox"> Vues (3D, face, dessus…)</label>
+        <label class="case"><input id="outil-coupe" type="checkbox"> Coupe</label>
+        <label class="case"><input id="outil-mesure" type="checkbox"> Mesure, contours et plateau</label>
+        <label class="sous-titre">Thème <select id="theme"></select></label>
+        <label class="case"><input name="mode-theme" id="theme-garde" type="radio"> Garder le thème sélectionné en mémoire</label>
+        <label class="case"><input name="mode-theme" id="theme-aleatoire" type="radio"> Thème aléatoire au démarrage</label>
+      </fieldset>
+      <fieldset><legend>Fichiers</legend>
+        <div class="paire"><button type="button" data-action="choisir-dossier">Ouvrir un dossier…</button><button type="button" data-action="choisir-fichier">Ouvrir un fichier…</button></div>
+        <label>Exporter <select id="etendue"><option value="piece">la pièce affichée</option><option value="dossier">les pièces de son dossier</option><option value="tout">toutes les pièces</option></select></label>
+        <button id="exporter" type="button">Exporter les STL vers un dossier…</button>
+        <small>Les fichiers déjà présents ne sont jamais écrasés.</small>
+      </fieldset>
+      <fieldset><legend>Impression</legend>
+        <label>Largeur (mm) <input id="px" type="number" min="20" max="2000" required></label>
+        <label>Profondeur (mm) <input id="py" type="number" min="20" max="2000" required></label>
+        <label>Hauteur (mm) <input id="pz" type="number" min="20" max="2000" required></label>
+        <label>Densité (g/cm³) <input id="densite" type="number" min="0.1" max="20" step="0.01" required></label>
+        <small>PLA : 1,24 – PETG : 1,27 – TPU : 1,21</small>
+      </fieldset>
       <details>
         <summary>À propos</summary>
-        <p id="version"></p>
         <p>Atelier 3D est un logiciel gratuit et open source, sous licence GNU GPL v3.0 uniquement.</p>
         <p>Ce projet s’inscrit dans la philosophie du logiciel libre, promue par des associations comme <a href="https://www.april.org/">April</a>.</p>
         <p><a href="https://github.com/mrklm/Atelier-3D">Code source</a></p>
       </details>
-      <div class="paire"><button id="annuler" type="button">Annuler</button><button class="principal">Enregistrer</button></div>
+      <div class="paire pied"><button id="annuler" type="button">Annuler</button><button class="principal">Enregistrer</button></div>
     </form>
   </dialog>
   <script type="module" src="/src/main.ts"></script>

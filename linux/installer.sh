@@ -25,7 +25,7 @@ npm run build
 mkdir -p "$APP" "$(dirname "$LANCEUR")" "$(dirname "$ICONE")"
 rm -rf "$APP/dist"
 cp -r dist "$APP/dist"
-cp linux/atelier3d.py linux/fichiers.py LICENSE "$APP/"
+cp linux/atelier3d.py linux/fichiers.py linux/themes.py LICENSE "$APP/"
 cp linux/atelier-3d.svg "$ICONE"
 cat > "$LANCEUR" <<FIN
 [Desktop Entry]

@@ -6,6 +6,7 @@ La page n'accède à aucun fichier : elle demande tout ici, par le canal « atel
 import json
 import mimetypes
 import os
+import random
 import shlex
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Vte, WebKit2  # noqa: E402
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 import fichiers  # noqa: E402
+import themes  # noqa: E402
 
 PAGE = next((d for d in (ICI / 'dist', ICI.parent / 'dist') if d.is_dir()), ICI / 'dist')
 REGLAGES = Path(GLib.get_user_config_dir()) / 'atelier-3d' / 'reglages.json'
@@ -30,6 +32,74 @@ PALETTE = ('#2b323a', '#f2777a', '#8fcf7f', '#f0c674', '#7cb7f0', '#cf9be6', '#6
            '#7b8794', '#ff9a9c', '#a9e39a', '#ffdb8f', '#9fcbf7', '#e0b8f2', '#92e3e8', '#ffffff')
 
 
+def couleur(c):
+    r = Gdk.RGBA()
+    r.parse(c)
+    return r
+
+
+class Console(Gtk.ScrolledWindow):
+    """Un terminal. Le shell démarre au premier affichage ; `commande` y est lancée d'abord (l'agent)."""
+
+    def __init__(self, dossier, commande=None):
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.dossier, self.commande = dossier, commande
+        self.pid, self.lance, self.attente = None, False, ''
+        self.vte = Vte.Terminal(scrollback_lines=10000, allow_hyperlink=False)
+        self.vte.set_font(Pango.FontDescription('Monospace 11'))
+        self.vte.connect('key-press-event', self.touche)
+        self.vte.connect('child-exited', lambda *_a: self.demarrer())
+        self.vte.show()
+        self.add(self.vte)
+
+    def colorer(self, p):
+        self.vte.set_colors(couleur(p['sur-terminal']), couleur(p['terminal']), [couleur(c) for c in PALETTE])
+
+    def demarrer(self):
+        self.lance = True
+        perso = str(Path.home() / '.local/bin')
+        chemin = os.environ.get('PATH', '/usr/bin:/bin')
+        env = [f'{k}={v}' for k, v in os.environ.items() if k != 'PATH']
+        env.append('PATH=' + (chemin if perso in chemin.split(':') else perso + ':' + chemin))
+        self.pid = None
+        self.vte.spawn_async(Vte.PtyFlags.DEFAULT, self.dossier() or str(Path.home()),
+                             [os.environ.get('SHELL') or '/bin/bash'], env, GLib.SpawnFlags.DEFAULT, None, None, -1, None, self.demarre)
+
+    def demarre(self, _t, pid, erreur, *_a):
+        self.pid = None if erreur else pid
+        if self.pid and self.commande:
+            self.vte.feed_child(f'{self.commande}\n'.encode())
+        if self.pid and self.attente:
+            self.vte.feed_child(self.attente.encode())
+        self.attente = ''
+
+    def libre(self):
+        """Vrai si le terminal attend une commande (aucun programme en cours)."""
+        pty = self.vte.get_pty()
+        try:
+            return bool(pty and self.pid and os.tcgetpgrp(pty.get_fd()) == self.pid)
+        except OSError:
+            return False
+
+    def ecrire(self, texte):
+        if self.pid:
+            self.vte.feed_child(texte.encode())
+        else:
+            self.attente += texte
+        self.vte.grab_focus()
+
+    def touche(self, terminal, evenement):
+        if evenement.state & Gdk.ModifierType.CONTROL_MASK and evenement.state & Gdk.ModifierType.SHIFT_MASK:
+            lettre = Gdk.keyval_name(evenement.keyval).lower()
+            if lettre == 'c':
+                terminal.copy_clipboard_format(Vte.Format.TEXT)
+                return True
+            if lettre == 'v':
+                terminal.paste_clipboard()
+                return True
+        return False
+
+
 class Atelier(Gtk.Application):
     def __init__(self):
         super().__init__(application_id='fr.klm.Atelier3D', flags=Gio.ApplicationFlags.HANDLES_OPEN)
@@ -37,6 +107,7 @@ class Atelier(Gtk.Application):
         self.autorises = set()          # fichiers choisis par l'utilisateur hors du dossier ouvert
         self.a_ouvrir = None
         self.reglages = fichiers.lire_reglages(REGLAGES)
+        self.theme = random.choice(list(themes.THEMES)) if self.reglages['theme_aleatoire'] else self.reglages['theme']
         self.liste = []
         self.vue_liste = None           # dernière liste envoyée à la page
 
@@ -59,33 +130,92 @@ class Atelier(Gtk.Application):
     def construire(self):
         self.fenetre = Gtk.ApplicationWindow(application=self, title='Atelier 3D', icon_name='atelier-3d')
         self.fenetre.set_default_size(1280, 760)
-        self.panneaux = Gtk.Paned()
-        self.fenetre.add(self.panneaux)
+        self.fenetre.set_titlebar(self.creer_barre())
         self.vue = self.creer_vue()
-        self.terminal = self.creer_terminal()
-        self.cadre = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.cadre.add(self.terminal)
-        self.panneaux.pack1(self.vue, True, False)
-        self.panneaux.pack2(self.cadre, False, False)
         self.vue.set_size_request(480, 260)
-        self.panneaux.show_all()
+        dossier = lambda: self.reglages['dossier']
+        self.consoles = {'terminal': Console(dossier), 'agent': Console(dossier, 'claude')}
+        # Une case par côté, autour de la vue. Deux panneaux du même côté s'y partagent la place.
+        V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL
+        self.cases = {c: Gtk.Paned(orientation=H if c in ('haut', 'bas') else V) for c in fichiers.PLACES}
+        self.cadres = {c: Gtk.Paned(orientation=V if c in ('haut', 'bas') else H) for c in fichiers.PLACES}
+        contenu = self.vue
+        for cote in ('droite', 'gauche', 'bas', 'haut'):
+            cadre, case = self.cadres[cote], self.cases[cote]
+            avant = cote in ('gauche', 'haut')
+            cadre.pack1(case if avant else contenu, not avant, False)
+            cadre.pack2(contenu if avant else case, avant, False)
+            contenu = cadre
+        self.fenetre.add(contenu)
+        self.style = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self.style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.colorer(self.theme)
+        contenu.show_all()
         self.disposer()
         self.fenetre.show()
         self.liste = self.relever()
         GLib.timeout_add(1000, self.surveiller)
 
-    def disposer(self):
-        bas = self.reglages['position'] == 'bas'
-        self.panneaux.set_orientation(Gtk.Orientation.VERTICAL if bas else Gtk.Orientation.HORIZONTAL)
-        self.cadre.set_size_request(-1 if bas else 380, 200 if bas else -1)
-        self.cadre.set_visible(self.reglages['terminal'])
-        GLib.timeout_add(150, self.placer)      # une fois la fenêtre à sa taille réelle
+    def creer_barre(self):
+        barre = Gtk.HeaderBar(show_close_button=True, custom_title=Gtk.Label())
+        titre = Gtk.Label(label='Atelier 3D')
+        titre.get_style_context().add_class('title')
+        self.version = Gtk.Label()
+        bouton = Gtk.Button(label='Paramètres')
+        bouton.connect('clicked', lambda *_a: self.pousser('parametres'))
+        barre.pack_start(titre)
+        barre.pack_start(self.version)
+        barre.pack_end(bouton)
+        barre.show_all()
+        return barre
 
-    def placer(self):
-        """Place de départ du séparateur ; l'utilisateur peut ensuite le déplacer."""
-        bas = self.reglages['position'] == 'bas'
-        total = self.panneaux.get_allocated_height() if bas else self.panneaux.get_allocated_width()
-        self.panneaux.set_position(total - (240 if bas else 480))
+    def colorer(self, nom):
+        p = themes.palette(nom)
+        self.style.load_from_data(f"""
+            headerbar, headerbar:backdrop {{ background: {p['bloc']}; border-color: {p['trait']}; box-shadow: none; }}
+            headerbar label, headerbar button {{ color: {p['encre']}; text-shadow: none; -gtk-icon-shadow: none; }}
+            headerbar button.text-button {{ background: {p['champ']}; border-color: {p['trait']}; box-shadow: none; }}
+            headerbar button.text-button label {{ color: {p['sur-champ']}; }}
+            paned > separator {{ background: {p['trait']}; }}
+        """.encode())
+        for console in self.consoles.values():
+            console.colorer(p)
+
+    def disposer(self):
+        """Range le terminal et l'agent dans leurs cases, d'après les réglages."""
+        for console in self.consoles.values():
+            if console.get_parent():
+                console.get_parent().remove(console)
+        for cote, case in self.cases.items():
+            visibles = [c for n, c in self.consoles.items() if self.reglages['panneaux'][n] == {'visible': True, 'place': cote}]
+            for console, ranger in zip(visibles, (case.pack1, case.pack2)):
+                ranger(console, True, False)
+                console.set_size_request(260 if len(visibles) == 2 or cote in ('gauche', 'droite') else -1, 120)
+                console.show()
+                if not console.lance:
+                    console.demarrer()
+            case.set_visible(bool(visibles))
+        GLib.timeout_add(150, self.placer, ('haut', 'gauche'))      # une fois la fenêtre à sa taille réelle
+
+    def placer(self, cotes):
+        """Place de départ des séparateurs, de l'extérieur vers l'intérieur ; l'utilisateur peut ensuite les déplacer."""
+        for cote in cotes:
+            cadre, case = self.cadres[cote], self.cases[cote]
+            if case.get_visible():
+                vertical = cote in ('haut', 'bas')
+                total = cadre.get_allocated_height() if vertical else cadre.get_allocated_width()
+                taille = 240 if vertical else 440
+                cadre.set_position(taille if cote in ('haut', 'gauche') else total - taille)
+        if 'haut' in cotes:
+            GLib.timeout_add(60, self.placer, ('bas', 'droite'))
+        else:
+            GLib.timeout_add(60, self.partager)
+        return False
+
+    def partager(self):
+        for cote, case in self.cases.items():
+            if case.get_visible() and case.get_child2():
+                case.set_position((case.get_allocated_width() if cote in ('haut', 'bas') else case.get_allocated_height()) // 2)
         return False
 
     def creer_vue(self):
@@ -136,7 +266,8 @@ class Atelier(Gtk.Application):
     # ---- Dialogue avec la page
     def etat(self):
         dossier = self.reglages['dossier']
-        return {'dossier': dossier, 'nom': Path(dossier).name if dossier else None, 'fichiers': self.liste, 'reglages': self.reglages}
+        return {'dossier': dossier, 'nom': Path(dossier).name if dossier else None, 'fichiers': self.liste, 'reglages': self.reglages,
+                'theme': {'nom': self.theme, 'palette': themes.palette(self.theme)}, 'themes': list(themes.THEMES)}
 
     def relever(self):
         return fichiers.lister(self.reglages['dossier']) if self.reglages['dossier'] else []
@@ -156,7 +287,7 @@ class Atelier(Gtk.Application):
         reponse.return_value(valeur.get_context().evaluate(json.dumps(json.dumps(resultat)), -1))
         return True
 
-    def pousser(self, nom, donnees):
+    def pousser(self, nom, donnees=None):
         script = f'window.atelier?.{nom}({json.dumps(donnees)})'
         self.vue.evaluate_javascript(script, -1, None, None, None, None)
 
@@ -169,7 +300,8 @@ class Atelier(Gtk.Application):
         self.liste = nouvelle
         return True
 
-    def op_etat(self, _d):
+    def op_etat(self, d):
+        self.version.set_text(f'v{d.get("version", "")}')
         self.liste = self.vue_liste = self.relever()
         e = self.etat()
         if self.a_ouvrir:
@@ -178,12 +310,43 @@ class Atelier(Gtk.Application):
 
     def op_reglages(self, d):
         nouveaux = fichiers.valider({**self.reglages, **d.get('valeurs', {}), 'dossier': self.reglages['dossier']})
-        bouge = any(nouveaux[k] != self.reglages[k] for k in ('terminal', 'position'))
+        bouge = any(nouveaux['panneaux'][n] != self.reglages['panneaux'][n] for n in self.consoles)
         self.reglages = nouveaux
         fichiers.ecrire_reglages(REGLAGES, nouveaux)
         if bouge:
             self.disposer()
         return self.etat()
+
+    def op_theme(self, d):
+        """Applique un thème sans l'enregistrer (aperçu dans les paramètres)."""
+        if d.get('nom') not in themes.THEMES:
+            raise fichiers.Refus('Ce thème n’existe pas.')
+        self.theme = d['nom']
+        self.colorer(self.theme)
+        return self.etat()
+
+    def op_exporter(self, d):
+        etendue = d.get('etendue')
+        if etendue == 'tout':
+            noms = [f['chemin'] for f in self.liste]
+        else:
+            noms = [d.get('chemin')]
+            self.trouver(d)
+            if etendue == 'dossier':
+                noms = [f['chemin'] for f in self.liste if Path(f['chemin']).parent == Path(noms[0]).parent]
+        if not noms:
+            raise fichiers.Refus('Aucune pièce à exporter.')
+        # « tout » garde les sous-dossiers ; sinon les pièces vont directement dans le dossier choisi.
+        sources = [(self.trouver({'chemin': n}), n if etendue == 'tout' else Path(n).name) for n in noms]
+        choix = Gtk.FileChooserNative.new('Exporter vers le dossier', self.fenetre, Gtk.FileChooserAction.SELECT_FOLDER, 'Exporter', 'Annuler')
+        if choix.run() != Gtk.ResponseType.ACCEPT:
+            return {'annule': True}
+        try:
+            copies, presents = fichiers.exporter(sources, choix.get_filename())
+        except OSError as e:
+            print('Atelier 3D :', repr(e), file=sys.stderr)
+            raise fichiers.Refus('L’export n’a pas pu être terminé : vérifiez la place libre et les droits du dossier.')
+        return {'copies': copies, 'presents': presents, 'nom': Path(choix.get_filename()).name}
 
     def op_choisir_dossier(self, _d):
         choix = Gtk.FileChooserNative.new('Choisir le dossier des pièces', self.fenetre, Gtk.FileChooserAction.SELECT_FOLDER, 'Ouvrir', 'Annuler')
@@ -194,8 +357,9 @@ class Atelier(Gtk.Application):
         self.reglages['dossier'] = choix.get_filename()
         fichiers.ecrire_reglages(REGLAGES, self.reglages)
         self.liste = self.vue_liste = self.relever()
-        if self.libre():
-            self.ecrire(f'cd {shlex.quote(self.reglages["dossier"])}\n')
+        for console in self.consoles.values():
+            if console.libre():
+                console.ecrire(f'cd {shlex.quote(self.reglages["dossier"])}\n')
         return self.etat()
 
     def op_choisir_fichier(self, _d):
@@ -229,72 +393,27 @@ class Atelier(Gtk.Application):
             GLib.Variant('(ass)', ([adresse], '')), None, Gio.DBusCallFlags.NONE, 5000, None, None)
 
     def op_claude(self, _d):
-        self.montrer_terminal()
-        if self.libre():
-            if not GLib.find_program_in_path('claude') and not (Path.home() / '.local/bin/claude').exists():
-                raise fichiers.Refus('Claude Code n’est pas installé sur cet ordinateur.')
-            self.ecrire('claude\n')
+        if not GLib.find_program_in_path('claude') and not (Path.home() / '.local/bin/claude').exists():
+            raise fichiers.Refus('Claude Code n’est pas installé sur cet ordinateur.')
+        agent = self.consoles['agent']
+        if agent.libre():
+            agent.ecrire('claude\n')
+        self.montrer('agent')
         return self.etat()
 
     def op_citer(self, d):
-        """Écrit le chemin de la pièce dans le terminal, sans valider."""
+        """Écrit le chemin de la pièce chez l'agent s'il est affiché, sinon dans le terminal, sans valider."""
         chemin = self.trouver(d)
-        self.montrer_terminal()
-        self.ecrire(shlex.quote(str(chemin)) + ' ')
+        nom = 'agent' if self.reglages['panneaux']['agent']['visible'] else 'terminal'
+        self.montrer(nom)
+        self.consoles[nom].ecrire(shlex.quote(str(chemin)) + ' ')
         return self.etat()
 
-    # ---- Terminal
-    def creer_terminal(self):
-        t = Vte.Terminal(scrollback_lines=10000, allow_hyperlink=False)
-        t.set_font(Pango.FontDescription('Monospace 11'))
-        couleur = lambda c: (lambda r: (r.parse(c), r)[1])(Gdk.RGBA())
-        t.set_colors(couleur('#e6e9ed'), couleur('#171b20'), [couleur(c) for c in PALETTE])
-        t.connect('key-press-event', self.touche)
-        t.connect('child-exited', lambda *_a: self.demarrer_terminal())
-        self.pid = None
-        self.terminal = t
-        self.demarrer_terminal()
-        return t
-
-    def demarrer_terminal(self):
-        perso = str(Path.home() / '.local/bin')
-        chemin = os.environ.get('PATH', '/usr/bin:/bin')
-        env = [f'{k}={v}' for k, v in os.environ.items() if k != 'PATH']
-        env.append('PATH=' + (chemin if perso in chemin.split(':') else perso + ':' + chemin))
-        self.pid = None
-        self.terminal.spawn_async(Vte.PtyFlags.DEFAULT, self.reglages['dossier'] or str(Path.home()),
-                                  [os.environ.get('SHELL') or '/bin/bash'], env, GLib.SpawnFlags.DEFAULT, None, None, -1, None, self.demarre)
-
-    def demarre(self, _t, pid, erreur, *_a):
-        self.pid = None if erreur else pid
-
-    def libre(self):
-        """Vrai si le terminal attend une commande (aucun programme en cours)."""
-        pty = self.terminal.get_pty()
-        try:
-            return bool(pty and self.pid and os.tcgetpgrp(pty.get_fd()) == self.pid)
-        except OSError:
-            return False
-
-    def ecrire(self, texte):
-        self.terminal.feed_child(texte.encode())
-        self.terminal.grab_focus()
-
-    def montrer_terminal(self):
-        if not self.reglages['terminal']:
-            self.op_reglages({'valeurs': {'terminal': True}})
-        self.terminal.grab_focus()
-
-    def touche(self, terminal, evenement):
-        if evenement.state & Gdk.ModifierType.CONTROL_MASK and evenement.state & Gdk.ModifierType.SHIFT_MASK:
-            lettre = Gdk.keyval_name(evenement.keyval).lower()
-            if lettre == 'c':
-                terminal.copy_clipboard_format(Vte.Format.TEXT)
-                return True
-            if lettre == 'v':
-                terminal.paste_clipboard()
-                return True
-        return False
+    def montrer(self, nom):
+        panneaux = self.reglages['panneaux']
+        if not panneaux[nom]['visible']:
+            self.op_reglages({'valeurs': {'panneaux': {**panneaux, nom: {**panneaux[nom], 'visible': True}}}})
+        self.consoles[nom].vte.grab_focus()
 
 
 if __name__ == '__main__':

@@ -36,4 +36,20 @@ class Fichiers(unittest.TestCase):
         self.assertEqual(f.valider({'plateau': [1, 2], 'densite': True, 'position': 'x', 'terminal': 1, 'dossier': '/absent'}), f.DEFAUTS)
 
 
+    def test_panneaux_et_themes(self):
+        v = f.valider({'terminal': False, 'position': 'droite'})        # version 0.1.0
+        self.assertEqual(v['panneaux'], {**f.DEFAUTS['panneaux'], 'terminal': {'visible': False, 'place': 'droite'}})
+        self.assertEqual(f.valider(v), v)
+        v = f.valider({'panneaux': {'arbre': {'visible': False, 'place': 'haut'}, 'agent': {'place': 'dehors'}, 'terminal': 3}, 'outils': {'coupe': False, 'vues': 1}, 'theme': '[Pouêt] Pamplemousse', 'theme_aleatoire': True})
+        self.assertEqual(v['panneaux'], {**f.DEFAUTS['panneaux'], 'arbre': {'visible': False, 'place': 'haut'}})
+        self.assertEqual((v['outils'], v['theme'], v['theme_aleatoire']), ({'vues': True, 'coupe': False, 'mesure': True}, '[Pouêt] Pamplemousse', True))
+        self.assertEqual(f.valider({'panneaux': None, 'outils': [], 'theme': []}), f.DEFAUTS)
+
+    def test_exporter(self):
+        sources, sortie = [(self.d / 'a.stl', 'a.stl'), (self.d / 'sous/B.STL', 'sous/B.STL')], self.d.parent / 'sortie'
+        sortie.mkdir(); self.assertEqual(f.exporter(sources, sortie), (2, 0)); self.assertEqual(f.exporter(sources, sortie), (0, 2))
+        (self.d / 'a.stl').write_text('nouveau'); self.assertEqual(f.exporter(sources, sortie), (1, 1))
+        self.assertEqual(((sortie / 'a.stl').read_text(), (sortie / 'a (2).stl').read_text()), ('x', 'nouveau'))
+
+
 if __name__ == '__main__': unittest.main()

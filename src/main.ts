@@ -1,6 +1,6 @@
 import './style.css';
 import { nombre, tient, type Mesures } from './maillage.ts';
-import { demander, integre, lireStl, type Etat, type Fichier, type Reglages } from './pont.ts';
+import { demander, integre, lireStl, type Etat, type Fichier, type Reglages, type Theme } from './pont.ts';
 import { Vue3D, type Vue } from './vue3d.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -8,7 +8,10 @@ const creer = <K extends keyof HTMLElementTagNameMap>(nom: K, props: Partial<HTM
   const e = Object.assign(document.createElement(nom), props); e.append(...enfants); return e;
 };
 
-let etat: Etat = { dossier: null, nom: null, fichiers: [], reglages: { plateau: [220, 220, 280], densite: 1.24, terminal: true, position: 'bas' } };
+let etat: Etat = { dossier: null, nom: null, fichiers: [], reglages: {
+  plateau: [220, 220, 280], densite: 1.24, theme: '', theme_aleatoire: false, outils: { vues: true, coupe: true, mesure: true },
+  panneaux: { arbre: { visible: true, place: 'gauche' }, terminal: { visible: false, place: 'bas' }, agent: { visible: false, place: 'droite' } },
+} };
 let ouvert: Fichier | null = null, mesures: Mesures | null = null, lecture = 0;
 const recents = new Set<string>(), replies = new Set<string>();
 const vue = new Vue3D($('scene'));
@@ -122,30 +125,81 @@ $('regle').onclick = () => {
 vue.onDistance = (mm) => { $('distance').textContent = mm === null ? 'Cliquez sur deux points de la pièce.' : `Distance : ${nombre(mm, 2)} mm`; };
 
 // ---- Actions
-$('ouvrir-dossier').onclick = $('accueil-dossier').onclick = async () => { const e = await agir('choisir-dossier'); if (e) changement(e); };
-$('ouvrir-fichier').onclick = async () => { const r = await agir('choisir-fichier') as unknown as { fichier: Fichier } | null; if (r) ouvrir(r.fichier); };
+const ouvrirDossier = async () => { const e = await agir('choisir-dossier'); if (e) { changement(e); $('accueil-dossier').hidden = true; } };
+const ouvrirFichier = async () => { const r = await agir('choisir-fichier') as unknown as { fichier: Fichier } | null; if (r) ouvrir(r.fichier); };
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-action]')) b.onclick = () => { boite.close(); (b.dataset.action === 'choisir-dossier' ? ouvrirDossier : ouvrirFichier)(); };
 $('recherche').oninput = dessinerListe;
 $('trancheur').onclick = async () => { const r = await agir('trancheur', { chemin: ouvert!.chemin }) as unknown as { nom: string } | null; if (r) avis(`Ouverture dans ${r.nom}…`); };
 $('montrer').onclick = () => agir('montrer', { chemin: ouvert!.chemin });
-$('citer').onclick = () => agir('citer', { chemin: ouvert!.chemin }).then(majTerminal);
-$('claude').onclick = () => agir('claude').then(majTerminal);
-$('terminal').onclick = () => agir('reglages', { valeurs: { terminal: !etat.reglages.terminal } }).then(majTerminal);
-function majTerminal(e: Etat | null) { if (e?.reglages) etat.reglages = e.reglages; $('terminal').setAttribute('aria-pressed', String(etat.reglages.terminal)); }
-
-// ---- Réglages
-const boite = $<HTMLDialogElement>('reglages'), champs = ['px', 'py', 'pz'].map((i) => $<HTMLInputElement>(i));
-$('ouvrir-reglages').onclick = () => {
-  champs.forEach((c, i) => { c.value = String(etat.reglages.plateau[i]); });
-  $<HTMLInputElement>('densite').value = String(etat.reglages.densite); $<HTMLSelectElement>('place').value = etat.reglages.position;
-  boite.showModal();
+$('citer').onclick = () => agir('citer', { chemin: ouvert!.chemin }).then(adopter);
+$('claude').onclick = () => agir('claude').then(adopter);
+$('terminal').onclick = () => {
+  const { panneaux } = etat.reglages, terminal = { ...panneaux.terminal, visible: !panneaux.terminal.visible };
+  agir('reglages', { valeurs: { panneaux: { ...panneaux, terminal } } }).then(adopter);
 };
+
+/** Applique les réglages reçus de la fenêtre. */
+function adopter(e: Etat | null) {
+  if (e) { etat.reglages = e.reglages; etat.theme = e.theme; }
+  const { panneaux, outils, plateau } = etat.reglages;
+  $('corps').dataset.arbre = panneaux.arbre.visible ? panneaux.arbre.place : 'non';
+  $('terminal').setAttribute('aria-pressed', String(panneaux.terminal.visible));
+  for (const g of document.querySelectorAll<HTMLElement>('[data-outil]')) g.hidden = !outils[g.dataset.outil as keyof typeof outils];
+  if (!outils.coupe && $<HTMLSelectElement>('axe').value) { $<HTMLSelectElement>('axe').value = ''; appliquerCoupe(); }       // sinon la coupe resterait sans bouton pour l'enlever
+  if (!outils.mesure && $('regle').getAttribute('aria-pressed') === 'true') $('regle').click();
+  colorer(etat.theme); vue.reglerPlateau(plateau); dessinerFiche();
+}
+
+function colorer(theme?: Theme) {
+  if (!theme) return;
+  for (const [nom, valeur] of Object.entries(theme.palette)) document.documentElement.style.setProperty(`--${nom}`, valeur);
+  document.documentElement.style.colorScheme = theme.palette.schema;
+  vue.colorer(theme.palette);
+}
+
+// ---- Paramètres
+const champ = (id: string) => $<HTMLInputElement>(id), choix = (id: string) => $<HTMLSelectElement>(id);
+const boite = $<HTMLDialogElement>('parametres'), cotes = ['px', 'py', 'pz'].map(champ);
+const PANNEAUX = ['arbre', 'terminal', 'agent'] as const, OUTILS = ['vues', 'coupe', 'mesure'] as const;
+let themeAvant = '';
+
+function parametres() {
+  if (boite.open) return;
+  const r = etat.reglages;
+  for (const n of PANNEAUX) { champ(`${n}-visible`).checked = r.panneaux[n].visible; choix(`${n}-place`).value = r.panneaux[n].place; }
+  for (const n of OUTILS) champ(`outil-${n}`).checked = r.outils[n];
+  choix('theme').replaceChildren(...(etat.themes ?? []).map((t) => creer('option', { value: t, textContent: t })));
+  choix('theme').value = themeAvant = etat.theme?.nom ?? '';
+  champ(r.theme_aleatoire ? 'theme-aleatoire' : 'theme-garde').checked = true;
+  cotes.forEach((c, i) => { c.value = String(r.plateau[i]); }); champ('densite').value = String(r.densite);
+  const externe = !ouvert || !etat.fichiers.some((f) => f.chemin === ouvert!.chemin);
+  choix('etendue').options[0].disabled = !ouvert || !connu(ouvert); choix('etendue').options[1].disabled = externe;
+  choix('etendue').value = ouvert && connu(ouvert) ? 'piece' : 'tout';
+  boite.showModal(); boite.scrollTop = 0;
+}
+
+const essayer = async (nom: string) => { const e = await agir('theme', { nom }); if (e) { etat.theme = e.theme; colorer(e.theme); vue.reglerPlateau(etat.reglages.plateau); } };
+choix('theme').onchange = () => essayer(choix('theme').value);
 $('annuler').onclick = () => boite.close();
+let enregistre = false;
+boite.onclose = () => { if (!enregistre && themeAvant && etat.theme?.nom !== themeAvant) essayer(themeAvant); enregistre = false; };
 $('formulaire').onsubmit = async (ev) => {
   ev.preventDefault();
-  const valeurs: Partial<Reglages> = { plateau: champs.map((c) => +c.value) as Reglages['plateau'], densite: +$<HTMLInputElement>('densite').value, position: $<HTMLSelectElement>('place').value as Reglages['position'] };
+  const valeurs: Reglages = {
+    plateau: cotes.map((c) => +c.value) as Reglages['plateau'], densite: +champ('densite').value,
+    panneaux: Object.fromEntries(PANNEAUX.map((n) => [n, { visible: champ(`${n}-visible`).checked, place: choix(`${n}-place`).value }])) as Reglages['panneaux'],
+    outils: Object.fromEntries(OUTILS.map((n) => [n, champ(`outil-${n}`).checked])) as Reglages['outils'],
+    theme: choix('theme').value, theme_aleatoire: champ('theme-aleatoire').checked,
+  };
   const e = await agir('reglages', { valeurs });
   if (!e) return;
-  etat.reglages = e.reglages; vue.reglerPlateau(etat.reglages.plateau); dessinerFiche(); boite.close();
+  enregistre = true; boite.close(); adopter(e);
+};
+$('exporter').onclick = async () => {
+  const r = await agir('exporter', { etendue: choix('etendue').value, chemin: ouvert?.chemin }) as unknown as { copies: number; presents: number; nom: string } | null;
+  if (!r) return;
+  boite.close();
+  avis(`${nombre(r.copies)} fichier${r.copies > 1 ? 's' : ''} exporté${r.copies > 1 ? 's' : ''} vers « ${r.nom} »${r.presents ? `, ${nombre(r.presents)} déjà à jour` : ''}.`);
 };
 
 // ---- Glisser-déposer
@@ -159,13 +213,13 @@ addEventListener('drop', async (e) => {
   try { montrer(await f.arrayBuffer(), { chemin: f.name, taille: f.size, modif: 0 }, false); } catch { avis(`« ${f.name} » n’a pas pu être lu.`); }
 });
 
-window.atelier = { changement, ouvrir: (f) => { ouvrir(f); } };
-$('version').textContent = `Version ${__VERSION__}`;
+window.atelier = { changement, ouvrir: (f) => { ouvrir(f); }, parametres };
+$('version').textContent = `v${__VERSION__}`; $('barre').hidden = integre;       // la fenêtre Linux a sa propre barre de titre
 declare const __VERSION__: string;
 
 (async () => {
-  if (integre) { const e = await agir('etat'); if (e) { etat = e; if (e.ouvrir) ouvrir(e.ouvrir); } }
-  else for (const id of ['ouvrir-dossier', 'ouvrir-fichier', 'accueil-dossier', 'claude', 'terminal', 'ouvrir-reglages']) $<HTMLButtonElement>(id).disabled = true;
+  if (integre) { const e = await agir('etat', { version: __VERSION__ }); if (e) { etat = e; if (e.ouvrir) ouvrir(e.ouvrir); } }
+  else for (const b of document.querySelectorAll<HTMLButtonElement>('[data-action], #claude, #terminal')) b.disabled = true;
   $('accueil-dossier').hidden = !!etat.dossier;
-  vue.reglerPlateau(etat.reglages.plateau); majTerminal(null); dessinerListe();
+  adopter(null); dessinerListe();
 })();

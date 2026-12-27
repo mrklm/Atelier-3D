@@ -20,6 +20,8 @@ export class Vue3D {
   private matiere = new THREE.MeshStandardMaterial({ color: 0x4c9bd4, roughness: .62, metalness: .05 });
   private interieur = new THREE.MeshBasicMaterial({ color: 0xe8743b, side: THREE.BackSide });
   private trait = new THREE.LineBasicMaterial({ color: 0x10202c, transparent: true, opacity: .55 });
+  private grille = 0x9aa5b0;
+  private repereCouleur = 0xffffff;
   private piece = new THREE.Group();
   private plateau = new THREE.Group();
   private repere = new THREE.Group();
@@ -67,6 +69,13 @@ export class Vue3D {
 
   fermer() { this.vider(this.piece); this.effacerMesure(); this.dessiner(); }
 
+  /** Couleurs du thème (voir linux/themes.py). Le plateau est redessiné à part, par reglerPlateau. */
+  colorer(p: Record<string, string>) {
+    this.matiere.color.set(p.piece); this.interieur.color.set(p.interieur); this.trait.color.set(p.contour);
+    this.grille = new THREE.Color(p['sur-fond']).getHex(); this.repereCouleur = new THREE.Color(p.contour).getHex();
+    this.effacerMesure(); this.dessiner();
+  }
+
   contours(oui: boolean) { this.trait.visible = oui; this.dessiner(); }
 
   reglerPlateau([x, y]: readonly number[]) {
@@ -77,7 +86,7 @@ export class Vue3D {
       for (let i = -Math.floor(y / 2 / pas); i * pas <= y / 2; i++) s.push(-x / 2, i * pas, 0, x / 2, i * pas, 0);
       s.push(-x / 2, -y / 2, 0, x / 2, -y / 2, 0, x / 2, -y / 2, 0, x / 2, y / 2, 0, x / 2, y / 2, 0, -x / 2, y / 2, 0, -x / 2, y / 2, 0, -x / 2, -y / 2, 0);
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(s, 3));
-      this.plateau.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7f8c99, transparent: true, opacity: opacite })));
+      this.plateau.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.grille, transparent: true, opacity: opacite })));
     };
     lignes(10, .22); lignes(50, .5);
     this.plateau.position.z = -.05;
@@ -120,10 +129,10 @@ export class Vue3D {
     if (!touche) return;
     if (this.points.length === 2) this.effacerMesure();
     this.points.push(this.accrocher(touche, r));
-    const bille = new THREE.Mesh(new THREE.SphereGeometry(Math.max(this.taille.length() / 160, .15), 16, 12), new THREE.MeshBasicMaterial({ color: 0xffc83d, depthTest: false }));
+    const bille = new THREE.Mesh(new THREE.SphereGeometry(Math.max(this.taille.length() / 160, .15), 16, 12), new THREE.MeshBasicMaterial({ color: this.repereCouleur, depthTest: false }));
     bille.position.copy(this.points.at(-1)!); bille.renderOrder = 2; this.repere.add(bille);
     if (this.points.length === 2) {
-      const g = new THREE.BufferGeometry().setFromPoints(this.points), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffc83d, depthTest: false }));
+      const g = new THREE.BufferGeometry().setFromPoints(this.points), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: this.repereCouleur, depthTest: false }));
       l.renderOrder = 2; this.repere.add(l); this.onDistance(this.points[0].distanceTo(this.points[1]));
     } else this.onDistance(null);
     this.dessiner();

@@ -1,12 +1,20 @@
 // Dialogue avec la fenêtre Linux (linux/atelier3d.py). Dans un simple navigateur, seul le glisser-déposer fonctionne.
 export interface Fichier { chemin: string; taille: number; modif: number }
-export interface Reglages { plateau: [number, number, number]; densite: number; terminal: boolean; position: 'bas' | 'droite' }
-export interface Etat { dossier: string | null; nom: string | null; fichiers: Fichier[]; reglages: Reglages; ouvrir?: Fichier }
+export type Place = 'gauche' | 'droite' | 'haut' | 'bas';
+export interface Panneau { visible: boolean; place: Place }
+export interface Reglages {
+  plateau: [number, number, number]; densite: number;
+  panneaux: Record<'arbre' | 'terminal' | 'agent', Panneau>;
+  outils: Record<'vues' | 'coupe' | 'mesure', boolean>;
+  theme: string; theme_aleatoire: boolean;
+}
+export interface Theme { nom: string; palette: Record<string, string> }
+export interface Etat { dossier: string | null; nom: string | null; fichiers: Fichier[]; reglages: Reglages; theme?: Theme; themes?: string[]; ouvrir?: Fichier }
 type Reponse<T> = T & { erreur?: string; annule?: boolean };
 
 interface Canal { postMessage(texte: string): Promise<string> }
 declare global {
-  interface Window { webkit?: { messageHandlers?: { atelier?: Canal } }; atelier?: { changement(e: Etat): void; ouvrir(f: Fichier): void } }
+  interface Window { webkit?: { messageHandlers?: { atelier?: Canal } }; atelier?: { changement(e: Etat): void; ouvrir(f: Fichier): void; parametres(): void } }
 }
 
 const canal = window.webkit?.messageHandlers?.atelier;

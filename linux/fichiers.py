@@ -1,12 +1,23 @@
 """Atelier 3D : fichiers et réglages, sans interface (testé dans tests/test_fichiers.py)."""
+import copy
+import filecmp
 import json
 import os
+import shutil
 from pathlib import Path
+
+import themes
 
 IGNORES = {'node_modules', '__pycache__', 'venv'}
 MAXIMUM = 3000                      # fichiers STL listés au plus
 TAILLE_MAX = 300 * 1024 * 1024      # octets
-DEFAUTS = {'dossier': None, 'plateau': [220, 220, 280], 'densite': 1.24, 'terminal': True, 'position': 'bas'}
+PLACES = ('gauche', 'droite', 'haut', 'bas')
+DEFAUTS = {
+    'dossier': None, 'plateau': [220, 220, 280], 'densite': 1.24,
+    'panneaux': {'arbre': {'visible': True, 'place': 'gauche'}, 'terminal': {'visible': True, 'place': 'bas'}, 'agent': {'visible': False, 'place': 'droite'}},
+    'outils': {'vues': True, 'coupe': True, 'mesure': True},        # boutons au-dessus de la pièce
+    'theme': themes.DEFAUT, 'theme_aleatoire': False,
+}
 
 
 class Refus(Exception):
@@ -59,9 +70,27 @@ def chemin_sur(racine, chemin, autorises=()):
     return reel
 
 
+def exporter(sources, destination):
+    """Copie des (fichier, nom relatif) dans un dossier, sans jamais écraser. Renvoie (copiés, déjà présents)."""
+    copies = presents = 0
+    for source, relatif in sources:
+        voulu = cible = Path(destination) / relatif
+        n = 1
+        while cible.exists() and not (cible.is_file() and filecmp.cmp(source, cible, shallow=False)):
+            n += 1
+            cible = voulu.with_name(f'{voulu.stem} ({n}){voulu.suffix}')
+        if cible.exists():
+            presents += 1
+            continue
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, cible)
+        copies += 1
+    return copies, presents
+
+
 def valider(reglages):
     """Garde les valeurs correctes, remplace les autres par les valeurs d'origine."""
-    r = dict(DEFAUTS)
+    r = copy.deepcopy(DEFAUTS)
     if not isinstance(reglages, dict):
         return r
     nombre = lambda v, a, b: isinstance(v, (int, float)) and not isinstance(v, bool) and a <= v <= b
@@ -72,10 +101,23 @@ def valider(reglages):
         r['plateau'] = p
     if nombre(reglages.get('densite'), 0.1, 20):
         r['densite'] = reglages['densite']
-    if isinstance(reglages.get('terminal'), bool):
-        r['terminal'] = reglages['terminal']
-    if reglages.get('position') in ('bas', 'droite'):
-        r['position'] = reglages['position']
+    objet = lambda v: v if isinstance(v, dict) else {}
+    panneaux = objet(reglages.get('panneaux'))
+    if 'panneaux' not in reglages:      # réglages de la version 0.1.0
+        panneaux = {'terminal': {'visible': reglages.get('terminal'), 'place': reglages.get('position')}}
+    for nom, panneau in r['panneaux'].items():
+        voulu = objet(panneaux.get(nom))
+        if isinstance(voulu.get('visible'), bool):
+            panneau['visible'] = voulu['visible']
+        if voulu.get('place') in PLACES:
+            panneau['place'] = voulu['place']
+    for nom in r['outils']:
+        if isinstance(objet(reglages.get('outils')).get(nom), bool):
+            r['outils'][nom] = reglages['outils'][nom]
+    if isinstance(reglages.get('theme'), str) and reglages['theme'] in themes.THEMES:
+        r['theme'] = reglages['theme']
+    if isinstance(reglages.get('theme_aleatoire'), bool):
+        r['theme_aleatoire'] = reglages['theme_aleatoire']
     return r
 
 
@@ -83,7 +125,7 @@ def lire_reglages(fichier):
     try:
         return valider(json.loads(Path(fichier).read_text()))
     except (OSError, ValueError):
-        return dict(DEFAUTS)
+        return copy.deepcopy(DEFAUTS)
 
 
 def ecrire_reglages(fichier, reglages):

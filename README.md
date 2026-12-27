@@ -8,7 +8,9 @@ Visionneuse de fichiers STL pour l'impression 3D, avec un terminal intégré. Ap
 - Vue 3D en millimètres : vues prédéfinies, coupe, mesure entre deux points, plateau de l'imprimante.
 - Dimensions, volume, poids plein, contrôle du maillage et de la place sur le plateau.
 - Mise à jour automatique dès qu'un fichier STL est créé ou modifié.
-- Terminal dans la fenêtre, avec un bouton pour lancer [Claude Code](https://claude.com/claude-code) s'il est installé.
+- Terminal et agent ([Claude Code](https://claude.com/claude-code), s'il est installé) dans la fenêtre. L'arborescence et ces deux panneaux se placent à gauche, à droite, en haut ou en bas.
+- Export des fichiers STL vers un dossier : la pièce affichée, celles de son dossier, ou toutes.
+- 16 thèmes de couleurs, fixes ou tirés au hasard au démarrage. Pour en ajouter : `linux/themes.py`.
 - Ouverture de la pièce dans le logiciel de découpe associé aux fichiers STL (Cura, par exemple).
 
 ## Installation (Ubuntu 24.04)

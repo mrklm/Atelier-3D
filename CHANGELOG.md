@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.2.0 – 2026-12-28
+
+- Barre de titre avec le numéro de version et le bouton Paramètres.
+- Arborescence, terminal et agent (Claude) : affichables séparément, à gauche, à droite, en haut ou en bas.
+- 16 thèmes de couleurs, gardés en mémoire ou tirés au hasard au démarrage.
+- Boutons au-dessus de la pièce affichables ou non.
+- Export des fichiers STL vers un dossier, sans écraser les fichiers présents.
+
 ## 0.1.0 – 2026-12-27
 
 - Première version : navigation dans les pièces, vue 3D, coupe, mesure, contrôles, terminal intégré, ouverture dans le logiciel de découpe.
