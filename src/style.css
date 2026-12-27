@@ -1,0 +1,32 @@
+:root { color-scheme: light dark; --fond:#eef1f4; --bloc:#fff; --encre:#1d2731; --doux:#5b6875; --trait:#d3dae1; --accent:#1c6ea4; --sur:#fff; --alerte:#a8330b; }
+@media (prefers-color-scheme: dark) { :root { --fond:#1f252b; --bloc:#2a3138; --encre:#edf1f5; --doux:#a6b2be; --trait:#414b55; --accent:#7cc0ec; --sur:#0e1a24; --alerte:#ffa27d; } }
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+html, body { height:100%; margin:0; }
+body { display:grid; grid-template-columns:260px 1fr; background:var(--fond); color:var(--encre); font:14px/1.4 system-ui, sans-serif; overflow:hidden; user-select:none; -webkit-user-select:none; }
+button, select, input { font:inherit; color:inherit; accent-color:var(--accent); }
+button { min-height:32px; padding:4px 10px; border:1px solid var(--trait); border-radius:8px; background:var(--bloc); cursor:pointer; }
+button:hover { border-color:var(--accent); } button:disabled { opacity:.45; cursor:default; border-color:var(--trait); }
+button.principal, button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--sur); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+input:not([type="checkbox"], [type="range"]), select { min-height:32px; padding:4px 8px; border:1px solid var(--trait); border-radius:8px; background:var(--bloc); }
+aside { display:flex; flex-direction:column; gap:8px; padding:10px; border-right:1px solid var(--trait); min-height:0; }
+aside header { display:flex; justify-content:space-between; align-items:center; } h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:0; overflow-wrap:anywhere; }
+.icone { width:32px; padding:0; font-size:17px; } .paire { display:flex; gap:6px; } .paire > * { flex:1; }
+#dossier { margin:0; color:var(--doux); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#recherche { width:100%; }
+#liste { flex:1; overflow-y:auto; min-height:0; } #liste summary { padding:6px 2px; color:var(--doux); font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
+.fichier { display:flex; justify-content:space-between; align-items:baseline; gap:8px; width:100%; border-color:transparent; background:none; text-align:left; }
+.fichier span { overflow-wrap:anywhere; } .fichier small { color:var(--doux); white-space:nowrap; }
+.fichier.actif { background:var(--accent); color:var(--sur); } .fichier.actif small { color:inherit; } .fichier.recent span::after { content:" ●"; color:#e8743b; }
+.vide { color:var(--doux); } .case { display:inline-flex; align-items:center; gap:6px; }
+main { position:relative; min-width:0; min-height:0; } #scene { position:absolute; inset:0; } #scene canvas { display:block; } #scene.viseur canvas { cursor:crosshair; }
+#accueil { position:absolute; inset:0; display:flex; flex-direction:column; gap:8px; align-items:center; justify-content:center; text-align:center; font-size:17px; color:var(--doux); pointer-events:none; } #accueil button { pointer-events:auto; }
+#outils { position:absolute; left:10px; right:10px; top:10px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
+.groupe { display:inline-flex; align-items:center; gap:4px; padding:4px 6px; border-radius:10px; background:var(--bloc); border:1px solid var(--trait); pointer-events:auto; }
+.groupe button { border-color:transparent; padding:2px 8px; min-height:28px; } .groupe select { min-height:28px; padding:2px 4px; } .groupe label { white-space:nowrap; } .groupe output { min-width:62px; text-align:right; } .groupe .case { padding:0 4px; }
+#fiche { position:absolute; right:10px; bottom:10px; width:262px; padding:10px; border-radius:10px; background:var(--bloc); border:1px solid var(--trait); display:flex; flex-direction:column; gap:8px; }
+dl { margin:0; display:grid; gap:3px; } dl div { display:flex; justify-content:space-between; gap:10px; } dt { color:var(--doux); } dd { margin:0; text-align:right; } .alerte dd { color:var(--alerte); font-weight:600; }
+#distance, #avis { position:absolute; margin:0; padding:8px 14px; border-radius:10px; background:#1d2731; color:#fff; } #distance { left:10px; bottom:10px; } #avis { left:50%; bottom:14px; transform:translateX(-50%); max-width:70%; }
+body.depot main::after { content:"Déposez le fichier STL"; position:absolute; inset:10px; display:grid; place-items:center; border:3px dashed var(--accent); border-radius:14px; font-size:22px; background:color-mix(in srgb, var(--bloc) 75%, transparent); }
+dialog { border:1px solid var(--trait); border-radius:14px; background:var(--bloc); color:inherit; padding:18px; width:330px; } dialog::backdrop { background:rgba(0,0,0,.45); }
+form { display:grid; gap:10px; } form label { display:flex; justify-content:space-between; align-items:center; gap:10px; } form input { width:92px; } fieldset { border:1px solid var(--trait); border-radius:10px; display:grid; gap:6px; } form small { color:var(--doux); } dialog summary { cursor:pointer; } dialog details p { margin:6px 0 0; } dialog a { color:var(--accent); }

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Atelier 3D</title>
+</head>
+<body>
+  <aside>
+    <header><h1>Atelier 3D</h1><button id="ouvrir-reglages" class="icone" title="Réglages" aria-label="Réglages">⚙</button></header>
+    <div class="paire"><button id="ouvrir-dossier">Dossier…</button><button id="ouvrir-fichier">Fichier…</button></div>
+    <p id="dossier"></p>
+    <input id="recherche" type="search" placeholder="Rechercher une pièce" aria-label="Rechercher une pièce">
+    <nav id="liste" aria-label="Pièces"></nav>
+    <label class="case"><input id="suivre" type="checkbox" checked> Afficher chaque nouvelle pièce</label>
+    <button id="claude" class="principal">Parler à Claude</button>
+    <button id="terminal" aria-pressed="true">Terminal</button>
+  </aside>
+  <main>
+    <div id="scene"></div>
+    <div id="accueil"><p>Choisissez une pièce dans la liste,<br>ou déposez ici un fichier STL.</p><button id="accueil-dossier" class="principal">Choisir un dossier</button></div>
+    <div id="outils" hidden>
+      <span class="groupe"><button data-vue="iso">3D</button><button data-vue="face">Face</button><button data-vue="arriere">Arrière</button><button data-vue="droite">Côté</button><button data-vue="dessus">Dessus</button><button data-vue="dessous">Dessous</button></span>
+      <span class="groupe"><label>Coupe <select id="axe"><option value="">non</option><option value="x">gauche-droite</option><option value="y">avant-arrière</option><option value="z">hauteur</option></select></label><input id="position" type="range" min="0" max="1000" value="500" aria-label="Position de la coupe" hidden><output id="coupe-mm" hidden></output></span>
+      <span class="groupe"><button id="regle" aria-pressed="false">Mesurer</button><label class="case"><input id="contours" type="checkbox" checked> Contours</label><label class="case"><input id="grille" type="checkbox" checked> Plateau</label></span>
+    </div>
+    <p id="distance" hidden></p>
+    <section id="fiche" hidden>
+      <h2 id="titre"></h2>
+      <dl id="mesures"></dl>
+      <button id="trancheur" class="principal">Ouvrir pour imprimer</button>
+      <div class="paire"><button id="montrer">Dossier</button><button id="citer" title="Écrire le chemin de la pièce dans le terminal">Citer</button></div>
+    </section>
+    <p id="avis" role="status" hidden></p>
+  </main>
+  <dialog id="reglages" aria-label="Réglages">
+    <form id="formulaire">
+      <h2>Réglages</h2>
+      <fieldset><legend>Volume d’impression (mm)</legend>
+        <label>Largeur <input id="px" type="number" min="20" max="2000" required></label>
+        <label>Profondeur <input id="py" type="number" min="20" max="2000" required></label>
+        <label>Hauteur <input id="pz" type="number" min="20" max="2000" required></label></fieldset>
+      <label>Densité de la matière (g/cm³) <input id="densite" type="number" min="0.1" max="20" step="0.01" required></label>
+      <small>PLA : 1,24 – PETG : 1,27 – TPU : 1,21</small>
+      <label>Place du terminal <select id="place"><option value="bas">En bas</option><option value="droite">À droite</option></select></label>
+      <details>
+        <summary>À propos</summary>
+        <p id="version"></p>
+        <p>Atelier 3D est un logiciel gratuit et open source, sous licence GNU GPL v3.0 uniquement.</p>
+        <p>Ce projet s’inscrit dans la philosophie du logiciel libre, promue par des associations comme <a href="https://www.april.org/">April</a>.</p>
+        <p><a href="https://github.com/mrklm/Atelier-3D">Code source</a></p>
+      </details>
+      <div class="paire"><button id="annuler" type="button">Annuler</button><button class="principal">Enregistrer</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

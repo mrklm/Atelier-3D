@@ -1,0 +1,14 @@
+{
+  "name": "atelier-3d",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "description": "Visionneuse de fichiers STL pour l'impression 3D, avec terminal intégré (Linux)",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/maillage.test.ts && python3 -B -m unittest discover -s tests"
+  },
+  "dependencies": { "three": "^0.183.2" },
+  "devDependencies": { "@types/node": "^22.0.0", "@types/three": "^0.183.0", "typescript": "~5.9.3", "vite": "^7.1.9" }
+}
