@@ -4,3 +4,6 @@ __pycache__/
 *.stl
 *.gcode
 .DS_Store
+
+# Journal privé, à ne jamais publier
+ECHANGES-3D.md
