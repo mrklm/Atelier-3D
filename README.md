@@ -6,6 +6,7 @@ Visionneuse de fichiers STL pour l'impression 3D, avec un terminal intégré. Ap
 
 - Navigation dans un dossier de pièces et ses sous-dossiers, recherche, glisser-déposer.
 - Vue 3D en millimètres : vues prédéfinies, coupe, mesure entre deux points, plateau de l'imprimante.
+- Assemblage de plusieurs pièces dessinées dans le même repère, avec un curseur pour les écarter.
 - Dimensions, volume, poids plein, contrôle du maillage et de la place sur le plateau.
 - Mise à jour automatique dès qu'un fichier STL est créé ou modifié.
 - Terminal et agent ([Claude Code](https://claude.com/claude-code), s'il est installé) dans la fenêtre. L'arborescence et ces deux panneaux se placent à gauche, à droite, en haut ou en bas.

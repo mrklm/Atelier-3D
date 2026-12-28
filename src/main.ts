@@ -1,7 +1,7 @@
 import './style.css';
 import { nombre, tient, type Mesures } from './maillage.ts';
 import { demander, integre, lireStl, type Etat, type Fichier, type Reglages, type Theme } from './pont.ts';
-import { Vue3D, type Vue } from './vue3d.ts';
+import { TEINTES, Vue3D, type Vue } from './vue3d.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const creer = <K extends keyof HTMLElementTagNameMap>(nom: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...enfants: (Node | string)[]) => {
@@ -13,6 +13,8 @@ let etat: Etat = { dossier: null, nom: null, fichiers: [], reglages: {
   panneaux: { arbre: { visible: true, place: 'gauche' }, terminal: { visible: false, place: 'bas' }, agent: { visible: false, place: 'droite' } },
 } };
 let ouvert: Fichier | null = null, mesures: Mesures | null = null, lecture = 0;
+let assemblage: string[] | null = null;       // chemins des pièces cochées, ou null hors du mode « Assembler »
+let assemble: { pieces: Mesures[]; taille: [number, number, number] } | null = null;
 const recents = new Set<string>(), replies = new Set<string>();
 const vue = new Vue3D($('scene'));
 
@@ -35,8 +37,14 @@ function dessinerListe() {
   const groupes = new Map<string, Fichier[]>();
   for (const f of choisis) { const d = dossierDe(f.chemin); if (!groupes.has(d)) groupes.set(d, []); groupes.get(d)!.push(f); }
   const bouton = (f: Fichier) => {
-    const b = creer('button', { className: 'fichier', title: `${f.chemin}\n${new Date(f.modif).toLocaleString('fr-FR')}`, onclick: () => ouvrir(f) },
+    const b = creer('button', { className: 'fichier', title: `${f.chemin}\n${new Date(f.modif).toLocaleString('fr-FR')}`, onclick: () => assemblage ? cocher(f.chemin) : ouvrir(f) },
       creer('span', { textContent: nomDe(f.chemin).replace(/\.stl$/i, '') }), creer('small', { textContent: poids(f.taille) }));
+    if (assemblage) {
+      const rang = assemblage.indexOf(f.chemin), puce = creer('i', { className: 'puce', textContent: rang < 0 ? '' : '✓' });
+      if (rang >= 0) puce.style.background = TEINTES[rang % TEINTES.length];
+      b.prepend(puce); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', String(rang >= 0));
+      return b;
+    }
     b.classList.toggle('actif', f.chemin === ouvert?.chemin); b.classList.toggle('recent', recents.has(f.chemin));
     if (f.chemin === ouvert?.chemin) b.setAttribute('aria-current', 'true');
     return b;
@@ -53,6 +61,7 @@ function dessinerListe() {
 }
 
 async function ouvrir(f: Fichier, relu = false) {
+  if (assemblage) finirAssemblage();
   const n = ++lecture;
   try {
     const contenu = await lireStl(f);
@@ -61,6 +70,53 @@ async function ouvrir(f: Fichier, relu = false) {
   } catch { if (n === lecture) avis(`« ${nomDe(f.chemin)} » n’a pas pu être lu.`); }
 }
 
+// ---- Assemblage
+const lus = new Map<string, ArrayBuffer>();       // contenus déjà lus, par chemin et date
+function commencerAssemblage() {
+  assemblage = ouvert && etat.fichiers.some((f) => f.chemin === ouvert!.chemin) ? [ouvert.chemin] : [];
+  $('assembler').setAttribute('aria-pressed', 'true'); $<HTMLInputElement>('ecart').value = '0'; vue.ecarter(0);
+  actualiserAssemblage(false);
+}
+function finirAssemblage() {
+  assemblage = assemble = null; lus.clear(); vue.ecarter(0);
+  $('assembler').setAttribute('aria-pressed', 'false');
+}
+function cocher(chemin: string) {
+  assemblage = assemblage!.includes(chemin) ? assemblage!.filter((c) => c !== chemin) : [...assemblage!, chemin];
+  actualiserAssemblage(false);
+}
+async function actualiserAssemblage(garderVue: boolean) {
+  const n = ++lecture, choisis = assemblage!.map((c) => etat.fichiers.find((f) => f.chemin === c)).filter((f) => !!f);
+  assemblage = choisis.map((f) => f.chemin); dessinerListe();
+  let courant = '';
+  try {
+    const contenus: ArrayBuffer[] = [];
+    for (const f of choisis) {
+      courant = f.chemin; const cle = `${f.modif} ${f.chemin}`;
+      if (!lus.has(cle)) lus.set(cle, await lireStl(f));
+      if (n !== lecture) return;
+      contenus.push(lus.get(cle)!);
+    }
+    courant = '';
+    if (contenus.length) assemble = vue.assembler(contenus, garderVue); else { assemble = null; vue.fermer(); }
+  } catch {
+    if (n !== lecture) return;
+    avis(courant ? `« ${nomDe(courant)} » n’a pas pu être lu.` : 'Une des pièces n’a pas pu être lue.');
+    if (assemblage!.length > 1) { assemblage = assemblage!.slice(0, -1); actualiserAssemblage(garderVue); }       // on retire la dernière cochée
+    return;
+  }
+  $('accueil').hidden = true; $('fiche').hidden = false; $('outils').hidden = false; document.title = 'Assemblage – Atelier 3D';
+  appliquerCoupe(); dessinerFiche();
+}
+$('assembler').onclick = () => {
+  if (!assemblage) return commencerAssemblage();
+  if (ouvert && connu(ouvert)) return void ouvrir(ouvert);
+  if ($('regle').getAttribute('aria-pressed') === 'true') $('regle').click();
+  finirAssemblage(); ouvert = mesures = null; vue.fermer(); dessinerListe();
+  $('fiche').hidden = $('outils').hidden = true; $('accueil').hidden = false; document.title = 'Atelier 3D';
+};
+$('ecart').oninput = () => { vue.ecarter(+$<HTMLInputElement>('ecart').value / 100); appliquerCoupe(); };
+
 function montrer(contenu: ArrayBuffer, f: Fichier, relu: boolean) {
   mesures = vue.charger(contenu, relu); ouvert = f; recents.delete(f.chemin);
   $('accueil').hidden = true; $('fiche').hidden = false; $('outils').hidden = false;
@@ -68,11 +124,24 @@ function montrer(contenu: ArrayBuffer, f: Fichier, relu: boolean) {
   appliquerCoupe(); dessinerFiche(); dessinerListe();
 }
 
+const ligne = (nom: string, valeur: string, alerte = false) => creer('div', { className: alerte ? 'alerte' : '' }, creer('dt', { textContent: nom }), creer('dd', { textContent: valeur }));
+
 function dessinerFiche() {
+  $('actions').hidden = !!assemblage; $('ecarter').hidden = !assemblage || assemblage.length < 2;
+  if (assemblage) {
+    const p = assemble?.pieces ?? [], volume = p.reduce((v, m) => v + m.volume, 0) / 1000;
+    $('titre').textContent = 'Assemblage'; $('titre').title = assemblage.join('\n');
+    $('mesures').replaceChildren(...!p.length ? [creer('p', { className: 'vide', textContent: 'Cochez dans la liste les pièces à voir ensemble.' })] : [
+      ligne('Pièces', nombre(p.length)),
+      ligne('Dimensions', assemble!.taille.map((v) => nombre(v)).join(' × ') + ' mm'),
+      ligne('Volume', `${nombre(volume)} cm³`),
+      ligne('Poids plein', `${nombre(volume * etat.reglages.densite, 0)} g au maximum`),
+    ]);
+    return;
+  }
   if (!mesures || !ouvert) return;
   const m = mesures, { plateau, densite } = etat.reglages, rentre = tient(m.taille, plateau), externe = !connu(ouvert);
   $('titre').textContent = nomDe(ouvert.chemin); $('titre').title = ouvert.chemin;
-  const ligne = (nom: string, valeur: string, alerte = false) => creer('div', { className: alerte ? 'alerte' : '' }, creer('dt', { textContent: nom }), creer('dd', { textContent: valeur }));
   $('mesures').replaceChildren(
     ligne('Dimensions', m.taille.map((v) => nombre(v)).join(' × ') + ' mm'),
     ligne('Volume', `${nombre(m.volume / 1000)} cm³`),
@@ -94,9 +163,10 @@ function changement(e: Etat) {
     neufs.forEach((f) => recents.add(f.chemin));
     const courant = ouvert && neufs.find((f) => f.chemin === ouvert!.chemin);
     const dernier = neufs.reduce<Fichier | null>((a, f) => !a || f.modif > a.modif ? f : a, null);
-    if (courant) ouvrir(courant, true);
+    if (assemblage) { if (neufs.some((f) => assemblage!.includes(f.chemin)) || assemblage.some((c) => !e.fichiers.some((f) => f.chemin === c))) actualiserAssemblage(true); }
+    else if (courant) ouvrir(courant, true);
     else if (dernier && $<HTMLInputElement>('suivre').checked) ouvrir(dernier);
-  } else { recents.clear(); replies.clear(); }
+  } else { recents.clear(); replies.clear(); if (assemblage) { assemblage = []; actualiserAssemblage(false); } }
   dessinerListe();
 }
 
@@ -209,7 +279,7 @@ addEventListener('drop', async (e) => {
   e.preventDefault(); document.body.classList.remove('depot');
   const f = [...(e.dataTransfer?.files ?? [])].find((x) => /\.stl$/i.test(x.name));
   if (!f) return avis('Déposez un fichier STL.');
-  lecture++;
+  lecture++; if (assemblage) finirAssemblage();
   try { montrer(await f.arrayBuffer(), { chemin: f.name, taille: f.size, modif: 0 }, false); } catch { avis(`« ${f.name} » n’a pas pu être lu.`); }
 });
 

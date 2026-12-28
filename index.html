@@ -16,6 +16,7 @@
     </div>
     <nav id="liste" aria-label="Pièces"></nav>
     <div class="commandes">
+      <button id="assembler" aria-pressed="false" title="Voir plusieurs pièces ensemble">Assembler</button>
       <label class="case"><input id="suivre" type="checkbox" checked> Afficher chaque nouvelle pièce</label>
       <button id="claude" class="principal">Parler à Claude</button>
       <button id="terminal" aria-pressed="true">Terminal</button>
@@ -33,8 +34,11 @@
     <section id="fiche" hidden>
       <h2 id="titre"></h2>
       <dl id="mesures"></dl>
+      <label id="ecarter" hidden>Écarter <input id="ecart" type="range" min="0" max="100" value="0"></label>
+      <div id="actions">
       <button id="trancheur" class="principal">Ouvrir pour imprimer</button>
       <div class="paire"><button id="montrer">Dossier</button><button id="citer" title="Écrire le chemin de la pièce dans le terminal">Citer</button></div>
+      </div>
     </section>
     <p id="avis" role="status" hidden></p>
   </main>

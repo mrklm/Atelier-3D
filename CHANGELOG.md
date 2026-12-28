@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 0.3.0 – 2026-12-28
+
+- Assemblage : plusieurs pièces affichées ensemble, chacune avec sa couleur, avec un curseur pour les écarter.
+
 ## 0.2.0 – 2026-12-28
 
 - Barre de titre avec le numéro de version et le bouton Paramètres.
