@@ -17,6 +17,7 @@ DEFAUTS = {
     'panneaux': {'arbre': {'visible': True, 'place': 'gauche'}, 'terminal': {'visible': True, 'place': 'bas'}, 'agent': {'visible': False, 'place': 'droite'}},
     'outils': {'vues': True, 'coupe': True, 'mesure': True},        # boutons au-dessus de la pièce
     'theme': themes.DEFAUT, 'theme_aleatoire': False,
+    'assemblage': False,        # cases à cocher dans la liste
 }
 
 
@@ -116,8 +117,9 @@ def valider(reglages):
             r['outils'][nom] = reglages['outils'][nom]
     if isinstance(reglages.get('theme'), str) and reglages['theme'] in themes.THEMES:
         r['theme'] = reglages['theme']
-    if isinstance(reglages.get('theme_aleatoire'), bool):
-        r['theme_aleatoire'] = reglages['theme_aleatoire']
+    for nom in ('theme_aleatoire', 'assemblage'):
+        if isinstance(reglages.get(nom), bool):
+            r[nom] = reglages[nom]
     return r
 
 

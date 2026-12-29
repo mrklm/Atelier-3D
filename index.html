@@ -16,10 +16,7 @@
     </div>
     <nav id="liste" aria-label="Pièces"></nav>
     <div class="commandes">
-      <button id="assembler" aria-pressed="false" title="Voir plusieurs pièces ensemble">Assembler</button>
       <label class="case"><input id="suivre" type="checkbox" checked> Afficher chaque nouvelle pièce</label>
-      <button id="claude" class="principal">Parler à Claude</button>
-      <button id="terminal" aria-pressed="true">Terminal</button>
     </div>
   </aside>
   <main>
@@ -46,7 +43,7 @@
   <dialog id="parametres" aria-label="Paramètres">
     <form id="formulaire">
       <h2>Paramètres</h2>
-      <fieldset><legend>Affichage</legend>
+      <details class="section" open><summary>Affichage</summary>
         <div class="ligne"><label class="case"><input id="arbre-visible" type="checkbox"> Arborescence</label>
           <select id="arbre-place" aria-label="Place : Arborescence"><option value="gauche">À gauche</option><option value="droite">À droite</option><option value="haut">En haut</option><option value="bas">En bas</option></select></div>
         <div class="ligne"><label class="case"><input id="terminal-visible" type="checkbox"> Terminal</label>
@@ -57,25 +54,30 @@
         <label class="case"><input id="outil-vues" type="checkbox"> Vues (3D, face, dessus…)</label>
         <label class="case"><input id="outil-coupe" type="checkbox"> Coupe</label>
         <label class="case"><input id="outil-mesure" type="checkbox"> Mesure, contours et plateau</label>
-        <label class="sous-titre">Thème <select id="theme"></select></label>
+      </details>
+      <details class="section"><summary>Assemblage</summary>
+        <label class="case"><input id="assemblage" type="checkbox"> Assembler plusieurs pièces</label>
+        <small>Ajoute une case devant chaque pièce de la liste : les pièces cochées s’affichent ensemble.</small>
+      </details>
+      <details class="section"><summary>Thème</summary>
+        <label>Couleurs <select id="theme"></select></label>
         <label class="case"><input name="mode-theme" id="theme-garde" type="radio"> Garder le thème sélectionné en mémoire</label>
         <label class="case"><input name="mode-theme" id="theme-aleatoire" type="radio"> Thème aléatoire au démarrage</label>
-      </fieldset>
-      <fieldset><legend>Fichiers</legend>
+      </details>
+      <details class="section"><summary>Fichiers</summary>
         <div class="paire"><button type="button" data-action="choisir-dossier">Ouvrir un dossier…</button><button type="button" data-action="choisir-fichier">Ouvrir un fichier…</button></div>
         <label>Exporter <select id="etendue"><option value="piece">la pièce affichée</option><option value="dossier">les pièces de son dossier</option><option value="tout">toutes les pièces</option></select></label>
         <button id="exporter" type="button">Exporter les STL vers un dossier…</button>
         <small>Les fichiers déjà présents ne sont jamais écrasés.</small>
-      </fieldset>
-      <fieldset><legend>Impression</legend>
+      </details>
+      <details class="section"><summary>Impression</summary>
         <label>Largeur (mm) <input id="px" type="number" min="20" max="2000" required></label>
         <label>Profondeur (mm) <input id="py" type="number" min="20" max="2000" required></label>
         <label>Hauteur (mm) <input id="pz" type="number" min="20" max="2000" required></label>
         <label>Densité (g/cm³) <input id="densite" type="number" min="0.1" max="20" step="0.01" required></label>
         <small>PLA : 1,24 – PETG : 1,27 – TPU : 1,21</small>
-      </fieldset>
-      <details>
-        <summary>À propos</summary>
+      </details>
+      <details class="section"><summary>À propos</summary>
         <p>Atelier 3D est un logiciel gratuit et open source, sous licence GNU GPL v3.0 uniquement.</p>
         <p>Ce projet s’inscrit dans la philosophie du logiciel libre, promue par des associations comme <a href="https://www.april.org/">April</a>.</p>
         <p><a href="https://github.com/mrklm/Atelier-3D">Code source</a></p>

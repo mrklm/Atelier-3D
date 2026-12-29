@@ -9,7 +9,7 @@ const creer = <K extends keyof HTMLElementTagNameMap>(nom: K, props: Partial<HTM
 };
 
 let etat: Etat = { dossier: null, nom: null, fichiers: [], reglages: {
-  plateau: [220, 220, 280], densite: 1.24, theme: '', theme_aleatoire: false, outils: { vues: true, coupe: true, mesure: true },
+  plateau: [220, 220, 280], densite: 1.24, theme: '', theme_aleatoire: false, assemblage: false, outils: { vues: true, coupe: true, mesure: true },
   panneaux: { arbre: { visible: true, place: 'gauche' }, terminal: { visible: false, place: 'bas' }, agent: { visible: false, place: 'droite' } },
 } };
 let ouvert: Fichier | null = null, mesures: Mesures | null = null, lecture = 0;
@@ -37,17 +37,16 @@ function dessinerListe() {
   const groupes = new Map<string, Fichier[]>();
   for (const f of choisis) { const d = dossierDe(f.chemin); if (!groupes.has(d)) groupes.set(d, []); groupes.get(d)!.push(f); }
   const bouton = (f: Fichier) => {
-    const b = creer('button', { className: 'fichier', title: `${f.chemin}\n${new Date(f.modif).toLocaleString('fr-FR')}`, onclick: () => assemblage ? cocher(f.chemin) : ouvrir(f) },
+    const b = creer('button', { className: 'fichier', title: `${f.chemin}\n${new Date(f.modif).toLocaleString('fr-FR')}`, onclick: () => ouvrir(f) },
       creer('span', { textContent: nomDe(f.chemin).replace(/\.stl$/i, '') }), creer('small', { textContent: poids(f.taille) }));
-    if (assemblage) {
-      const rang = assemblage.indexOf(f.chemin), puce = creer('i', { className: 'puce', textContent: rang < 0 ? '' : '✓' });
-      if (rang >= 0) puce.style.background = TEINTES[rang % TEINTES.length];
-      b.prepend(puce); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', String(rang >= 0));
-      return b;
-    }
-    b.classList.toggle('actif', f.chemin === ouvert?.chemin); b.classList.toggle('recent', recents.has(f.chemin));
-    if (f.chemin === ouvert?.chemin) b.setAttribute('aria-current', 'true');
-    return b;
+    b.classList.toggle('actif', !assemblage && f.chemin === ouvert?.chemin); b.classList.toggle('recent', recents.has(f.chemin));
+    if (b.classList.contains('actif')) b.setAttribute('aria-current', 'true');
+    if (!etat.reglages.assemblage) return b;
+    const rang = assemblage?.indexOf(f.chemin) ?? -1;
+    const puce = creer('button', { className: 'puce', textContent: rang < 0 ? '' : '✓', title: 'Ajouter à l’assemblage', onclick: () => cocher(f.chemin) });
+    puce.setAttribute('role', 'checkbox'); puce.setAttribute('aria-checked', String(rang >= 0)); puce.setAttribute('aria-label', `Assembler ${nomDe(f.chemin)}`);
+    if (rang >= 0) puce.style.background = TEINTES[rang % TEINTES.length];
+    return creer('div', { className: 'rangee' }, puce, b);
   };
   const y = $('liste').scrollTop;
   $('liste').replaceChildren(...[...groupes].sort(([a], [b]) => a.localeCompare(b, 'fr', { numeric: true })).map(([d, fs]) => {
@@ -72,21 +71,23 @@ async function ouvrir(f: Fichier, relu = false) {
 
 // ---- Assemblage
 const lus = new Map<string, ArrayBuffer>();       // contenus déjà lus, par chemin et date
-function commencerAssemblage() {
-  assemblage = ouvert && etat.fichiers.some((f) => f.chemin === ouvert!.chemin) ? [ouvert.chemin] : [];
-  $('assembler').setAttribute('aria-pressed', 'true'); $<HTMLInputElement>('ecart').value = '0'; vue.ecarter(0);
-  actualiserAssemblage(false);
-}
-function finirAssemblage() {
-  assemblage = assemble = null; lus.clear(); vue.ecarter(0);
-  $('assembler').setAttribute('aria-pressed', 'false');
+function finirAssemblage() { assemblage = assemble = null; lus.clear(); vue.ecarter(0); $<HTMLInputElement>('ecart').value = '0'; }
+/** Plus rien de coché : retour à la pièce ouverte avant, si elle existe encore. */
+function quitterAssemblage() {
+  const avant = ouvert && connu(ouvert) && (ouvert.chemin.startsWith('/') || etat.fichiers.some((f) => f.chemin === ouvert!.chemin)) ? ouvert : null;
+  if (avant) return void ouvrir(avant);
+  if ($('regle').getAttribute('aria-pressed') === 'true') $('regle').click();
+  lecture++; finirAssemblage(); ouvert = mesures = null; vue.fermer(); dessinerListe();
+  $('fiche').hidden = $('outils').hidden = true; $('accueil').hidden = false; document.title = 'Atelier 3D';
 }
 function cocher(chemin: string) {
-  assemblage = assemblage!.includes(chemin) ? assemblage!.filter((c) => c !== chemin) : [...assemblage!, chemin];
+  const coches = assemblage ?? [];
+  assemblage = coches.includes(chemin) ? coches.filter((c) => c !== chemin) : [...coches, chemin];
   actualiserAssemblage(false);
 }
 async function actualiserAssemblage(garderVue: boolean) {
   const n = ++lecture, choisis = assemblage!.map((c) => etat.fichiers.find((f) => f.chemin === c)).filter((f) => !!f);
+  if (!choisis.length) return quitterAssemblage();
   assemblage = choisis.map((f) => f.chemin); dessinerListe();
   let courant = '';
   try {
@@ -98,23 +99,16 @@ async function actualiserAssemblage(garderVue: boolean) {
       contenus.push(lus.get(cle)!);
     }
     courant = '';
-    if (contenus.length) assemble = vue.assembler(contenus, garderVue); else { assemble = null; vue.fermer(); }
+    assemble = vue.assembler(contenus, garderVue);
   } catch {
     if (n !== lecture) return;
     avis(courant ? `« ${nomDe(courant)} » n’a pas pu être lu.` : 'Une des pièces n’a pas pu être lue.');
-    if (assemblage!.length > 1) { assemblage = assemblage!.slice(0, -1); actualiserAssemblage(garderVue); }       // on retire la dernière cochée
+    assemblage = assemblage!.slice(0, -1); actualiserAssemblage(garderVue);       // on retire la dernière cochée
     return;
   }
   $('accueil').hidden = true; $('fiche').hidden = false; $('outils').hidden = false; document.title = 'Assemblage – Atelier 3D';
   appliquerCoupe(); dessinerFiche();
 }
-$('assembler').onclick = () => {
-  if (!assemblage) return commencerAssemblage();
-  if (ouvert && connu(ouvert)) return void ouvrir(ouvert);
-  if ($('regle').getAttribute('aria-pressed') === 'true') $('regle').click();
-  finirAssemblage(); ouvert = mesures = null; vue.fermer(); dessinerListe();
-  $('fiche').hidden = $('outils').hidden = true; $('accueil').hidden = false; document.title = 'Atelier 3D';
-};
 $('ecart').oninput = () => { vue.ecarter(+$<HTMLInputElement>('ecart').value / 100); appliquerCoupe(); };
 
 function montrer(contenu: ArrayBuffer, f: Fichier, relu: boolean) {
@@ -129,14 +123,15 @@ const ligne = (nom: string, valeur: string, alerte = false) => creer('div', { cl
 function dessinerFiche() {
   $('actions').hidden = !!assemblage; $('ecarter').hidden = !assemblage || assemblage.length < 2;
   if (assemblage) {
-    const p = assemble?.pieces ?? [], volume = p.reduce((v, m) => v + m.volume, 0) / 1000;
+    if (!assemble) return;
+    const p = assemble.pieces, volume = p.reduce((v, m) => v + m.volume, 0) / 1000;
     $('titre').textContent = 'Assemblage'; $('titre').title = assemblage.join('\n');
-    $('mesures').replaceChildren(...!p.length ? [creer('p', { className: 'vide', textContent: 'Cochez dans la liste les pièces à voir ensemble.' })] : [
+    $('mesures').replaceChildren(
       ligne('Pièces', nombre(p.length)),
-      ligne('Dimensions', assemble!.taille.map((v) => nombre(v)).join(' × ') + ' mm'),
+      ligne('Dimensions', assemble.taille.map((v) => nombre(v)).join(' × ') + ' mm'),
       ligne('Volume', `${nombre(volume)} cm³`),
       ligne('Poids plein', `${nombre(volume * etat.reglages.densite, 0)} g au maximum`),
-    ]);
+    );
     return;
   }
   if (!mesures || !ouvert) return;
@@ -202,22 +197,16 @@ $('recherche').oninput = dessinerListe;
 $('trancheur').onclick = async () => { const r = await agir('trancheur', { chemin: ouvert!.chemin }) as unknown as { nom: string } | null; if (r) avis(`Ouverture dans ${r.nom}…`); };
 $('montrer').onclick = () => agir('montrer', { chemin: ouvert!.chemin });
 $('citer').onclick = () => agir('citer', { chemin: ouvert!.chemin }).then(adopter);
-$('claude').onclick = () => agir('claude').then(adopter);
-$('terminal').onclick = () => {
-  const { panneaux } = etat.reglages, terminal = { ...panneaux.terminal, visible: !panneaux.terminal.visible };
-  agir('reglages', { valeurs: { panneaux: { ...panneaux, terminal } } }).then(adopter);
-};
-
 /** Applique les réglages reçus de la fenêtre. */
 function adopter(e: Etat | null) {
   if (e) { etat.reglages = e.reglages; etat.theme = e.theme; }
   const { panneaux, outils, plateau } = etat.reglages;
   $('corps').dataset.arbre = panneaux.arbre.visible ? panneaux.arbre.place : 'non';
-  $('terminal').setAttribute('aria-pressed', String(panneaux.terminal.visible));
   for (const g of document.querySelectorAll<HTMLElement>('[data-outil]')) g.hidden = !outils[g.dataset.outil as keyof typeof outils];
   if (!outils.coupe && $<HTMLSelectElement>('axe').value) { $<HTMLSelectElement>('axe').value = ''; appliquerCoupe(); }       // sinon la coupe resterait sans bouton pour l'enlever
   if (!outils.mesure && $('regle').getAttribute('aria-pressed') === 'true') $('regle').click();
-  colorer(etat.theme); vue.reglerPlateau(plateau); dessinerFiche();
+  if (!etat.reglages.assemblage && assemblage) quitterAssemblage();
+  colorer(etat.theme); vue.reglerPlateau(plateau); dessinerFiche(); dessinerListe();
 }
 
 function colorer(theme?: Theme) {
@@ -238,6 +227,7 @@ function parametres() {
   const r = etat.reglages;
   for (const n of PANNEAUX) { champ(`${n}-visible`).checked = r.panneaux[n].visible; choix(`${n}-place`).value = r.panneaux[n].place; }
   for (const n of OUTILS) champ(`outil-${n}`).checked = r.outils[n];
+  champ('assemblage').checked = r.assemblage;
   choix('theme').replaceChildren(...(etat.themes ?? []).map((t) => creer('option', { value: t, textContent: t })));
   choix('theme').value = themeAvant = etat.theme?.nom ?? '';
   champ(r.theme_aleatoire ? 'theme-aleatoire' : 'theme-garde').checked = true;
@@ -253,13 +243,15 @@ choix('theme').onchange = () => essayer(choix('theme').value);
 $('annuler').onclick = () => boite.close();
 let enregistre = false;
 boite.onclose = () => { if (!enregistre && themeAvant && etat.theme?.nom !== themeAvant) essayer(themeAvant); enregistre = false; };
+// Une valeur refusée dans une section repliée serait invisible : on déplie sa section.
+$('formulaire').addEventListener('invalid', (e) => { (e.target as HTMLElement).closest('details')!.open = true; }, true);
 $('formulaire').onsubmit = async (ev) => {
   ev.preventDefault();
   const valeurs: Reglages = {
     plateau: cotes.map((c) => +c.value) as Reglages['plateau'], densite: +champ('densite').value,
     panneaux: Object.fromEntries(PANNEAUX.map((n) => [n, { visible: champ(`${n}-visible`).checked, place: choix(`${n}-place`).value }])) as Reglages['panneaux'],
     outils: Object.fromEntries(OUTILS.map((n) => [n, champ(`outil-${n}`).checked])) as Reglages['outils'],
-    theme: choix('theme').value, theme_aleatoire: champ('theme-aleatoire').checked,
+    theme: choix('theme').value, theme_aleatoire: champ('theme-aleatoire').checked, assemblage: champ('assemblage').checked,
   };
   const e = await agir('reglages', { valeurs });
   if (!e) return;
@@ -289,7 +281,7 @@ declare const __VERSION__: string;
 
 (async () => {
   if (integre) { const e = await agir('etat', { version: __VERSION__ }); if (e) { etat = e; if (e.ouvrir) ouvrir(e.ouvrir); } }
-  else for (const b of document.querySelectorAll<HTMLButtonElement>('[data-action], #claude, #terminal')) b.disabled = true;
+  else for (const b of document.querySelectorAll<HTMLButtonElement>('[data-action]')) b.disabled = true;
   $('accueil-dossier').hidden = !!etat.dossier;
-  adopter(null); dessinerListe();
+  adopter(null);
 })();

@@ -392,15 +392,6 @@ class Atelier(Gtk.Application):
             'org.freedesktop.FileManager1', '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1', 'ShowItems',
             GLib.Variant('(ass)', ([adresse], '')), None, Gio.DBusCallFlags.NONE, 5000, None, None)
 
-    def op_claude(self, _d):
-        if not GLib.find_program_in_path('claude') and not (Path.home() / '.local/bin/claude').exists():
-            raise fichiers.Refus('Claude Code n’est pas installé sur cet ordinateur.')
-        agent = self.consoles['agent']
-        if agent.libre():
-            agent.ecrire('claude\n')
-        self.montrer('agent')
-        return self.etat()
-
     def op_citer(self, d):
         """Écrit le chemin de la pièce chez l'agent s'il est affiché, sinon dans le terminal, sans valider."""
         chemin = self.trouver(d)

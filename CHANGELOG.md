@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.4.0 – 2026-12-28
+
+- Paramètres rangés en sections dépliables.
+- Assemblage : une option des paramètres affiche des cases à cocher devant les pièces, à la place du bouton Assembler.
+- Boutons « Parler à Claude » et « Terminal » retirés : l'agent et le terminal s'affichent depuis les paramètres.
+
 ## 0.3.0 – 2026-12-28
 
 - Assemblage : plusieurs pièces affichées ensemble, chacune avec sa couleur, avec un curseur pour les écarter.

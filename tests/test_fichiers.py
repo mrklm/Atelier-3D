@@ -40,7 +40,8 @@ class Fichiers(unittest.TestCase):
         v = f.valider({'terminal': False, 'position': 'droite'})        # version 0.1.0
         self.assertEqual(v['panneaux'], {**f.DEFAUTS['panneaux'], 'terminal': {'visible': False, 'place': 'droite'}})
         self.assertEqual(f.valider(v), v)
-        v = f.valider({'panneaux': {'arbre': {'visible': False, 'place': 'haut'}, 'agent': {'place': 'dehors'}, 'terminal': 3}, 'outils': {'coupe': False, 'vues': 1}, 'theme': '[Pouêt] Pamplemousse', 'theme_aleatoire': True})
+        v = f.valider({'panneaux': {'arbre': {'visible': False, 'place': 'haut'}, 'agent': {'place': 'dehors'}, 'terminal': 3}, 'outils': {'coupe': False, 'vues': 1}, 'theme': '[Pouêt] Pamplemousse', 'theme_aleatoire': True, 'assemblage': True})
+        self.assertIs(v['assemblage'], True)
         self.assertEqual(v['panneaux'], {**f.DEFAUTS['panneaux'], 'arbre': {'visible': False, 'place': 'haut'}})
         self.assertEqual((v['outils'], v['theme'], v['theme_aleatoire']), ({'vues': True, 'coupe': False, 'mesure': True}, '[Pouêt] Pamplemousse', True))
         self.assertEqual(f.valider({'panneaux': None, 'outils': [], 'theme': []}), f.DEFAUTS)

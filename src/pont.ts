@@ -7,6 +7,7 @@ export interface Reglages {
   panneaux: Record<'arbre' | 'terminal' | 'agent', Panneau>;
   outils: Record<'vues' | 'coupe' | 'mesure', boolean>;
   theme: string; theme_aleatoire: boolean;
+  assemblage: boolean;      // cases à cocher dans la liste
 }
 export interface Theme { nom: string; palette: Record<string, string> }
 export interface Etat { dossier: string | null; nom: string | null; fichiers: Fichier[]; reglages: Reglages; theme?: Theme; themes?: string[]; ouvrir?: Fichier }
