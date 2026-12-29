@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.5.0 – 2026-12-29
+
+- Bouton Paramètres remplacé par une roue crantée.
+- Paramètres : sept sections repliées à l'ouverture, avec le choix en cours rappelé à droite de chaque titre.
+
 ## 0.4.0 – 2026-12-28
 
 - Paramètres rangés en sections dépliables.

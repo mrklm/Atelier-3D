@@ -235,8 +235,23 @@ function parametres() {
   const externe = !ouvert || !etat.fichiers.some((f) => f.chemin === ouvert!.chemin);
   choix('etendue').options[0].disabled = !ouvert || !connu(ouvert); choix('etendue').options[1].disabled = externe;
   choix('etendue').value = ouvert && connu(ouvert) ? 'piece' : 'tout';
-  boite.showModal(); boite.scrollTop = 0;
+  for (const s of boite.querySelectorAll('details')) s.open = false;
+  resumer(); boite.showModal(); boite.scrollTop = 0;
 }
+
+// Rappelle à droite de chaque titre le choix en cours, visible même section repliée.
+function resumer() {
+  const ecrire = (nom: string, texte: string) => { $(`etat-${nom}`).textContent = texte; };
+  const coches = (noms: [string, string][]) => noms.filter(([id]) => champ(id).checked).map(([, nom]) => nom).join(', ') || 'aucun';
+  ecrire('panneaux', coches([['arbre-visible', 'pièces'], ['terminal-visible', 'terminal'], ['agent-visible', 'agent']]));
+  ecrire('outils', coches([['outil-vues', 'vues'], ['outil-coupe', 'coupe'], ['outil-mesure', 'mesure']]));
+  ecrire('assemblage', champ('assemblage').checked ? 'activé' : 'désactivé');
+  ecrire('theme', champ('theme-aleatoire').checked ? 'aléatoire' : choix('theme').value);
+  ecrire('fichiers', etat.nom ?? '');
+  ecrire('impression', `${cotes.map((c) => c.value || '?').join(' × ')} mm`);
+  ecrire('propos', `v${__VERSION__}`);
+}
+$('formulaire').addEventListener('input', resumer);
 
 const essayer = async (nom: string) => { const e = await agir('theme', { nom }); if (e) { etat.theme = e.theme; colorer(e.theme); vue.reglerPlateau(etat.reglages.plateau); } };
 choix('theme').onchange = () => essayer(choix('theme').value);

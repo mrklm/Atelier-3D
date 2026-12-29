@@ -161,7 +161,9 @@ class Atelier(Gtk.Application):
         titre = Gtk.Label(label='Atelier 3D')
         titre.get_style_context().add_class('title')
         self.version = Gtk.Label()
-        bouton = Gtk.Button(label='Paramètres')
+        bouton = Gtk.Button(label='⚙\ufe0e', tooltip_text='Paramètres')      # \ufe0e : signe simple, pas l'émoji en couleurs
+        bouton.get_accessible().set_name('Paramètres')
+        bouton.get_style_context().add_class('roue')
         bouton.connect('clicked', lambda *_a: self.pousser('parametres'))
         barre.pack_start(titre)
         barre.pack_start(self.version)
@@ -176,6 +178,7 @@ class Atelier(Gtk.Application):
             headerbar label, headerbar button {{ color: {p['encre']}; text-shadow: none; -gtk-icon-shadow: none; }}
             headerbar button.text-button {{ background: {p['champ']}; border-color: {p['trait']}; box-shadow: none; }}
             headerbar button.text-button label {{ color: {p['sur-champ']}; }}
+            headerbar button.roue {{ padding: 0 9px; }} headerbar button.roue label {{ font-size: 20px; }}
             paned > separator {{ background: {p['trait']}; }}
         """.encode())
         for console in self.consoles.values():
